@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>歌詞暗記ゲーム</title>
+<meta name="description" content="合唱のパート別歌詞暗記ゲーム">
+<style>
+:root{
+  --bg:#f5f3ee; --card:#ffffff; --ink:#1f1d1a; --sub:#6d6a64; --line:#e4e0d7;
+  --accent:#3b5bdb; --accent-ink:#ffffff; --accent-soft:#e8edff;
+  --ok:#2b8a3e; --ok-soft:#e3f6e8; --ng:#c92a2a; --ng-soft:#fde8e8;
+  --fade:#b0aca3; --vocal:#8a5a00; --vocal-soft:#fff3d6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151513; --card:#201f1c; --ink:#f1efe9; --sub:#a39f96; --line:#34322d;
+    --accent:#7d94ff; --accent-ink:#0e0e10; --accent-soft:#252b45;
+    --ok:#5fcf7a; --ok-soft:#1d3324; --ng:#ff7b7b; --ng-soft:#3a1f1f;
+    --fade:#5d5a53; --vocal:#f0c060; --vocal-soft:#3a3020;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151513; --card:#201f1c; --ink:#f1efe9; --sub:#a39f96; --line:#34322d;
+  --accent:#7d94ff; --accent-ink:#0e0e10; --accent-soft:#252b45;
+  --ok:#5fcf7a; --ok-soft:#1d3324; --ng:#ff7b7b; --ng-soft:#3a1f1f;
+  --fade:#5d5a53; --vocal:#f0c060; --vocal-soft:#3a3020;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  -webkit-text-size-adjust:100%;touch-action:manipulation;}
+button{touch-action:manipulation;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#app{max-width:560px;margin:0 auto;min-height:100dvh}
+.page{padding:16px 16px 40px}
+h1{font-size:22px;margin:8px 0 4px}
+h2{font-size:15px;margin:22px 0 8px;color:var(--sub);font-weight:600}
+p.lead{margin:0 0 16px;color:var(--sub);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.song-title{font-weight:700;font-size:17px}
+.meta{color:var(--sub);font-size:13px;margin-top:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 16px;font-size:15px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.block{width:100%;padding:15px;font-size:17px}
+.btn.danger{color:var(--ng)}
+.btn:disabled{opacity:.4}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{flex:1 0 auto;min-width:56px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:12px 10px;font-size:16px;font-weight:700}
+.seg button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.lv{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.lv.on{border-color:var(--accent);background:var(--accent-soft)}
+.lv b{font-size:15px}
+.lv span{display:block;color:var(--sub);font-size:13px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:14px}
+.chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+.note{font-size:12px;color:var(--sub);margin-top:14px;line-height:1.6}
+textarea{width:100%;min-height:300px;font:14px/1.6 ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+details{margin:10px 0}
+summary{cursor:pointer;color:var(--accent);font-size:14px}
+pre.help{white-space:pre-wrap;font-size:12.5px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;line-height:1.6}
+.warn{color:var(--ng);font-size:13px;margin:4px 0}
+
+/* play */
+.play{display:flex;flex-direction:column;height:100dvh}
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.topbar .x{border:none;background:none;font-size:22px;padding:4px 8px;margin-left:-8px}
+.bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.count{font-size:13px;color:var(--sub);min-width:58px;text-align:right}
+.lyrics{flex:1;overflow-y:auto;padding:14px 16px 24px}
+.sec{font-size:12px;color:var(--sub);margin:16px 0 6px;font-weight:700;letter-spacing:.05em}
+.ln{display:flex;gap:8px;align-items:flex-start;padding:6px 0;line-height:1.7;font-size:17px}
+.badge{flex:none;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;margin-top:4px;background:var(--line);color:var(--sub);min-width:34px;text-align:center}
+.ln.mine .badge{background:var(--accent-soft);color:var(--accent)}
+.ln.ctx{color:var(--fade)}
+.ln.ctx .badge{background:transparent;border:1px solid var(--line);color:var(--fade)}
+.ln.cur{background:var(--card);border:1.5px solid var(--accent);border-radius:12px;padding:10px;margin:6px -4px}
+.ln.missed .txt{text-decoration:underline wavy var(--ng);text-underline-offset:5px}
+.txt{word-break:keep-all;overflow-wrap:anywhere}
+.ck{display:inline-block;margin-right:.45em}
+.v{color:var(--vocal);font-style:italic}
+.ln.ctx .v,.ln.fade .v{color:var(--fade)}
+.ln.fade{color:var(--fade)}
+.gap{height:1px;background:var(--line);margin:14px 0 4px}
+.pre{flex:none;font-size:12px;color:var(--sub);margin-right:.6em}
+.blank{display:inline-block;min-width:4em;border-bottom:2.5px solid var(--accent);background:var(--accent-soft);border-radius:4px 4px 0 0;text-align:center;color:var(--accent);padding:0 4px}
+.blank.v{background:var(--vocal-soft);border-color:var(--vocal);color:var(--vocal);font-style:normal}
+.panel{touch-action:manipulation;border-top:1px solid var(--line);background:var(--card);padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+.panel .q{font-size:13px;color:var(--sub);margin-bottom:8px;text-align:center}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choices button{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:14px 8px;font-size:16px;font-weight:600;min-height:56px}
+.choices button.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.choices button.ng{background:var(--ng-soft);border-color:var(--ng);color:var(--ng)}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grade button{border-radius:12px;padding:15px;font-size:17px;font-weight:700;border:1.5px solid}
+.grade .g-ng{background:var(--ng-soft);border-color:var(--ng);color:var(--ng)}
+.grade .g-ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.shake{animation:shake .25s 2}
+/* スキップ箇所の一瞬のハイライト（長さは JS の SKIP_MS） */
+@keyframes skipfade{0%,55%{background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent)}100%{background:transparent;box-shadow:0 0 0 2px transparent}}
+.skipf{border-radius:6px;animation:skipfade 250ms ease-out forwards}
+.skiptag{display:inline-block;font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent);border-radius:6px;padding:0 5px;margin:0 2px 0 4px;line-height:1.5;vertical-align:middle;font-style:normal;letter-spacing:0}
+.sec.skipf{display:inline-block;padding:1px 6px;margin-left:-6px}
+.choices.hold{opacity:.55}
+.holdbox{height:56px}
+
+/* result */
+.score{font-size:48px;font-weight:800;text-align:center;margin:20px 0 0}
+.score small{font-size:18px;color:var(--sub);font-weight:600}
+.missed-list .ln{font-size:15px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+
+/* ---------- サンプル曲（オリジナルのダミー歌詞） ---------- */
+const SAMPLE = `タイトル: サンプル曲「はじまりの朝」
+パート: S A T B
+
+# 1番
+[全] まだ 眠る 町に 朝が くる
+[S A] 窓を あけて 風を よぶ
+[T B] (Ah)
+[T B] とおく とおく 鳥が 鳴く
+[全] 新しい 一日が はじまる
+
+# 2番
+[S] 光の 粒が こぼれおちて
+[A T] 誰かの 肩を あたためる
+[B] (hmm) (hmm) あたためる
+[全] 歩きだそう 今日の 道を
+
+# 終わり
+[S A T] ありがとう この 朝に
+[B] ありがとう
+[全] (Ah)`;
+
+/* スキップ（~）した箇所を一瞬ハイライトして見せる時間(ミリ秒)。ここを変えると調整できる */
+const SKIP_MS = 250;
+
+/* ---------- utils ---------- */
+const $ = s => document.querySelector(s);
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const chars = s => Array.from(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+/* ---------- パーサー ---------- */
+// フレーズ1つ分の解析。先頭 ~ ＝ そのフレーズは出さない。{ } ＝ 出題する部分（{正解|誤答|誤答}で選択肢指定）
+const braceClean = s => s.replace(/\{([^}]*)\}/g, (_, x) => x.split(/[|｜]/)[0].trim()).replace(/[{}]/g, '');
+function parseChunk(tok) {
+  let skip = false;
+  if (/^[~～]/.test(tok)) { skip = true; tok = tok.slice(1); }
+  const vm = tok.match(/^[(（](.+)[)）]$/);
+  if (vm) return { t: vm[1], v: true, skip, br: null };
+  let br = null;
+  const m = skip ? null : tok.match(/\{([^}]*)\}/);
+  if (m) {
+    const opts = [...new Set(m[1].split(/[|｜]/).map(x => x.trim()).filter(Boolean))];
+    if (opts.length) br = { pre: braceClean(tok.slice(0, m.index)), ans: opts[0], post: braceClean(tok.slice(m.index + m[0].length)), opts: opts.length > 1 ? opts : null };
+  }
+  const t = br ? br.pre + br.ans + br.post : braceClean(tok);
+  if (!t) return null;
+  return { t, v: false, skip, br };
+}
+function parseSong(text) {
+  const out = { title: '無題', parts: ['S', 'A', 'T', 'B'], sections: [], warnings: [] };
+  let cur = null;
+  const lines = text.split(/\r?\n/);
+  const ensureSec = () => { if (!cur) { cur = { name: '', lines: [] }; out.sections.push(cur); } };
+  lines.forEach((raw, n) => {
+    let line = raw.trim();
+    if (!line) return;
+    if (line.startsWith('//')) return; // コメント（要確認メモなど）
+    let m;
+    if ((m = line.match(/^(タイトル|title)\s*[:：]\s*(.+)$/i))) { out.title = m[2].trim(); return; }
+    if ((m = line.match(/^(パート|parts?)\s*[:：]\s*(.+)$/i))) {
+      out.parts = m[2].trim().split(/[\s,、・]+/).filter(Boolean); return;
+    }
+    const hm = line.match(/^([~～]?)\s*#+\s*(.*)$/);   // 見出し。先頭 ~ ＝ この区切りは全レベルで出題しない
+    if (hm) { cur = { name: hm[2], lines: [], skip: !!hm[1] }; out.sections.push(cur); return; }
+    let lineSkip = false;
+    if (/^[~～]/.test(line)) { lineSkip = true; line = line.replace(/^[~～]\s*/, ''); }  // 行頭の ~ ＝ この行は出題しない
+    let tag = '全', body = line;
+    if ((m = line.match(/^[\[［]([^\]］]*)[\]］]\s*(.*)$/))) { tag = m[1]; body = m[2]; }
+    const toks = tag.split(/[\s,、・\/]+/).filter(Boolean);
+    let who;
+    if (toks.length === 0 || toks.some(t => /^(全|全員|all|tutti)$/i.test(t))) who = out.parts.slice();
+    else {
+      who = [];
+      toks.forEach(t => {
+        const p = out.parts.find(p => p.toLowerCase() === t.toLowerCase());
+        if (p) who.push(p); else out.warnings.push(`${n + 1}行目: パート「${t}」がヘッダーにありません`);
+      });
+    }
+    const chunks = (body.match(/(?:\{[^}]*\}|[^\s　])+/g) || []).map(parseChunk).filter(Boolean);
+    if (!chunks.length) return;
+    ensureSec();
+    cur.lines.push({ who, chunks, skip: lineSkip });
+  });
+  out.sections = out.sections.filter(s => s.lines.length);
+  return out;
+}
+const whoLabel = (who, parts) => who.length === parts.length ? '全' : who.join('');
+const lyricCands = l => l.chunks.map((c, i) => (!c.v && !c.skip) ? i : -1).filter(i => i >= 0);  // 歌詞フレーズ（~なし）
+const blankCands = l => l.chunks.map((c, i) => c.skip ? -1 : i).filter(i => i >= 0);   // Lv2: 歌詞も母音唱も（~なし）左から順
+const ansOf = c => c.br ? c.br.ans : c.t;
+const isPartial = c => !!(c.br && (c.br.pre || c.br.post));
+
+/* ---------- 保存データ ---------- */
+let songs = store.get('kashi.songs', null) || [];   // 自分で追加した曲（localStorage）
+let bundled = [];                                    // 収録曲（songs/index.json から読み込み。読み取り専用）
+const saveSongs = () => store.set('kashi.songs', songs);
+const findSong = id => bundled.find(s => s.id === id) || songs.find(s => s.id === id);
+async function loadBundled() {
+  try {
+    const idx = await (await fetch('songs/index.json', { cache: 'no-cache' })).json();
+    const res = await Promise.all((idx.songs || []).map(async e => {
+      try {
+        const r = await fetch('songs/' + e.file, { cache: 'no-cache' });
+        if (!r.ok) return null;
+        return { id: 'b:' + e.id, text: await r.text(), bundled: true };
+      } catch (err) { return null; }
+    }));
+    bundled = res.filter(Boolean);
+  } catch (e) { bundled = []; }
+}
+const prefKey = id => 'kashi.pref.' + id;
+
+/* ---------- 共有リンク ---------- */
+const b64u = bytes => { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function encodeSong(text) {
+  const raw = new TextEncoder().encode(text);
+  if (window.CompressionStream) {
+    try {
+      const buf = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+      return 'z' + b64u(new Uint8Array(buf));
+    } catch (e) {}
+  }
+  return 'p' + b64u(raw);
+}
+async function decodeSong(code) {
+  const bytes = unb64u(code.slice(1));
+  if (code[0] === 'z') {
+    const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return new TextDecoder().decode(buf);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/* ---------- 画面: ホーム ---------- */
+function viewHome() {
+  const card = s => {
+    const p = parseSong(s.text);
+    const n = p.sections.reduce((a, x) => a + x.lines.length, 0);
+    return `<div class="card">
+      <div class="song-title">${esc(p.title)}</div>
+      <div class="meta">パート: ${esc(p.parts.join(' '))} ／ ${p.sections.length}区切り・${n}行</div>
+      <div class="row">
+        <button class="btn primary" data-act="setup" data-id="${esc(s.id)}">練習する</button>
+        ${s.bundled ? `<button class="btn" data-act="copy" data-id="${esc(s.id)}">コピーして編集</button>`
+                    : `<button class="btn" data-act="edit" data-id="${esc(s.id)}">編集</button><button class="btn danger" data-act="del" data-id="${esc(s.id)}">削除</button>`}
+      </div></div>`;
+  };
+  const list = (bundled.length ? `<h2>収録曲</h2>` + bundled.map(card).join('') : '')
+    + (bundled.length && songs.length ? `<h2>自分で追加した曲</h2>` : '')
+    + songs.map(card).join('');
+  app.innerHTML = `<div class="page">
+    <h1>歌詞暗記ゲーム</h1>
+    <p class="lead">自分のパートが歌う歌詞だけを出題します。<br>ただし、覚えやすい部分や歌詞が明らかなところは、あらかじめスキップするように設定してあります。</p>
+    ${list}
+    <button class="btn block" data-act="new">＋ 曲を追加</button>
+    <p class="note">曲のデータはこの端末のブラウザにだけ保存されます。ほかの人に渡すときは、編集画面の「共有リンクをコピー」を使ってください。</p>
+  </div>`;
+  app.onclick = e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'setup') viewSetup(b.dataset.id);
+    if (b.dataset.act === 'edit') viewEdit(b.dataset.id);
+    if (b.dataset.act === 'copy') {
+      const src = findSong(b.dataset.id); if (!src) return;
+      const copy = { id: uid(), text: src.text };
+      songs.push(copy); saveSongs(); viewEdit(copy.id);
+    }
+    if (b.dataset.act === 'new') viewEdit(null);
+    if (b.dataset.act === 'del') {
+      const t = songs.find(x => x.id === b.dataset.id); if (!t) return;   // 収録曲は削除できない
+      if (!confirm('この曲を削除しますか？（元に戻せません）')) return;
+      songs = songs.filter(x => x !== t); saveSongs();
+      try { localStorage.removeItem(prefKey(t.id)); } catch (e) {}
+      viewHome();
+    }
+  };
+}
+
+/* ---------- 画面: 練習の設定 ---------- */
+const LEVELS = [
+  { id: '1', name: 'Lv1 選択肢（歌詞のみ）', desc: 'フレーズを左から1つずつ選択肢で埋める。母音唱はそのまま表示' },
+  { id: '2', name: 'Lv2 選択肢（母音唱あり）', desc: 'Lv1 に加えて、Ah・uh・hmm などの母音唱も選択肢で答える' },
+  { id: '3', name: 'Lv3 ヒントなし', desc: '1行まるごと隠す。母音唱も含めて本番と同じ（めくって自己採点）' },
+];
+function viewSetup(id) {
+  const song = findSong(id); if (!song) return viewHome();
+  const p = parseSong(song.text);
+  const pref = store.get(prefKey(id), {});
+  let part = p.parts.includes(pref.part) ? pref.part : null;
+  const lv0 = pref.level === '25' ? '2' : pref.level;   // 旧Lv2.5 は新Lv2 へ
+  let level = LEVELS.some(l => l.id === lv0) ? lv0 : '1';
+  let secs = new Set((pref.secs || []).filter(i => i < p.sections.length));
+  if (!secs.size) p.sections.forEach((_, i) => secs.add(i));
+
+  const countQ = () => part ? buildItems(p, part, level, [...secs]).filter(x => x.k === 'q').length : 0;
+  const draw = () => {
+    const n = countQ();
+    app.innerHTML = `<div class="page">
+      <button class="btn" data-act="home">← 戻る</button>
+      <h1>${esc(p.title)}</h1>
+      <h2>あなたのパート</h2>
+      <div class="seg">${p.parts.map(x => `<button data-part="${esc(x)}" class="${x === part ? 'on' : ''}">${esc(x)}</button>`).join('')}</div>
+      <h2>レベル</h2>
+      ${LEVELS.map(l => `<button class="lv ${l.id === level ? 'on' : ''}" data-level="${l.id}"><b>${l.name}</b><span>${l.desc}</span></button>`).join('')}
+      <h2>範囲 <button class="chip" data-act="all" style="margin-left:6px;padding:3px 10px;font-size:12px">${secs.size === p.sections.length ? '全解除' : '全選択'}</button></h2>
+      <div class="chips">${p.sections.map((s, i) => `<button class="chip ${secs.has(i) ? 'on' : ''}" data-sec="${i}">${esc(s.name || '（無題）')}${s.skip ? ' <small style="opacity:.7">（スキップ）</small>' : ''}</button>`).join('')}</div>
+      <div style="height:20px"></div>
+      <button class="btn primary block" data-act="start" ${part && n ? '' : 'disabled'}>${!part ? 'パートを選んでください' : n ? `スタート（${n}問）` : 'この範囲に出題がありません'}</button>
+    </div>`;
+  };
+  draw();
+  app.onclick = e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.part) part = t.dataset.part;
+    else if (t.dataset.level) level = t.dataset.level;
+    else if (t.dataset.sec) { const i = +t.dataset.sec; secs.has(i) ? secs.delete(i) : secs.add(i); }
+    else if (t.dataset.act === 'all') { if (secs.size === p.sections.length) secs.clear(); else p.sections.forEach((_, i) => secs.add(i)); }
+    else if (t.dataset.act === 'home') return viewHome();
+    else if (t.dataset.act === 'start') {
+      store.set(prefKey(id), { part, level, secs: [...secs] });
+      return startPlay({ song, p, part, level, items: buildItems(p, part, level, [...secs].sort((a, b) => a - b)) });
+    }
+    draw();
+  };
+}
+
+/* ---------- 出題リスト ---------- */
+function buildItems(p, part, level, secIdx) {
+  const items = [];
+  secIdx.forEach(si => {
+    const s = p.sections[si]; if (!s) return;
+    items.push({ k: 'sec', name: s.name, sk: !!s.skip });
+    s.lines.forEach(line => {
+      const mine = line.who.includes(part);
+      let quiz = false;
+      if (mine && !line.skip && !s.skip) {
+        if (level === '1') quiz = lyricCands(line).length > 0;
+        else if (level === '2') quiz = blankCands(line).length > 0;
+        else quiz = true;
+      }
+      items.push({ k: quiz ? 'q' : 'ctx', line, mine });
+    });
+  });
+  return items;
+}
+
+/* ---------- 画面: プレイ ---------- */
+let G = null;
+function startPlay(cfg) {
+  const lyricPool = [], vocalPool = [], bracePool = [];
+  const seenL = new Set(), seenV = new Set();
+  cfg.p.sections.forEach(s => s.lines.forEach(l => l.chunks.forEach(c => {
+    const key = c.t.toLowerCase();
+    if (c.v) { if (!seenV.has(key)) { seenV.add(key); vocalPool.push(c.t); } }
+    else if (!seenL.has(c.t)) { seenL.add(c.t); lyricPool.push(c.t); }
+    if (isPartial(c) && !bracePool.includes(c.br.ans)) bracePool.push(c.br.ans);
+  })));
+  ['Ah', 'Uh', 'Oh', 'hmm'].forEach(v => { if (!seenV.has(v.toLowerCase())) { seenV.add(v.toLowerCase()); vocalPool.push(v); } });
+  G = { ...cfg, lyricPool, vocalPool, bracePool, pos: 0, total: cfg.items.filter(x => x.k === 'q').length, done: 0, misses: new Set(), st: null };
+  advanceTo(0);
+}
+function advanceTo(pos) {
+  G.pos = pos; G.flash = null;
+  stepOn();
+}
+// 次の出題行まで進める。自分のパートのスキップ箇所（行・区切り）に当たったら SKIP_MS だけ見せる
+function secEnd(i) { let j = i + 1; while (j < G.items.length && G.items[j].k !== 'sec') j++; return j; }
+function stepOn() {
+  const items = G.items;
+  while (G.pos < items.length) {
+    const x = items[G.pos];
+    if (x.k === 'q') break;
+    if (x.k === 'sec' && x.sk) {   // ~# 区切り：1回だけ光らせて中身は一気に通過
+      const end = secEnd(G.pos);
+      if (items.slice(G.pos + 1, end).some(y => y.mine && !y.fade)) return startFlash({ type: 'sec', at: G.pos, end });
+    }
+    if (x.k === 'ctx' && x.mine && !x.fade && x.line.skip) return startFlash({ type: 'line', at: G.pos, end: G.pos + 1 });
+    G.pos++;
+  }
+  if (G.pos >= items.length) return viewResult();
+  initItem();
+  drawPlay();
+}
+function startFlash(f) {
+  G.flash = f; G.st = null;
+  f.next = () => {
+    clearTimeout(f.timer); f.next = null;
+    if (G.quit || G.flash !== f) return;
+    G.flash = null; G.pos = f.end; stepOn();
+  };
+  f.timer = setTimeout(f.next, SKIP_MS);
+  drawPlay();
+}
+function initItem() {
+  const it = G.items[G.pos], l = it.line;
+  const st = { missed: false, revealed: false, ci: 0, choices: null, picked: null, rv: 0, fl: null };
+  if (G.level === '1') st.targets = lyricCands(l);        // ~ のない歌詞フレーズを左から順に全部穴にする
+  else if (G.level === '2') st.targets = blankCands(l);   // 歌詞も母音唱も（~なし）左から順に穴にする
+  else st.targets = [];
+  G.st = st;
+  makeChoices();
+  cushion(st);
+}
+// Lv1/Lv2: 次の穴（なければ行末）の手前にある ~ フレーズを、連続ひとまとまりで SKIP_MS だけ光らせる
+function cushion(st) {
+  if (G.level === '3') return false;
+  const l = G.items[G.pos].line;
+  const end = st.choices ? st.targets[st.ci] : l.chunks.length;
+  let j = st.rv;
+  while (j < end && !l.chunks[j].skip) j++;
+  if (j >= end) { st.rv = end; st.fl = null; return false; }
+  let k = j;
+  while (k < end && l.chunks[k].skip) k++;
+  st.rv = j; st.fl = { from: j, to: k };
+  st.next = () => {
+    clearTimeout(st.timer); st.next = null;
+    if (G.quit || G.st !== st) return;
+    st.rv = k; st.fl = null;
+    if (cushion(st)) return drawPlay();
+    if (!st.choices) return finishItem();
+    drawPlay();
+  };
+  st.timer = setTimeout(st.next, SKIP_MS);
+  return true;
+}
+function makeChoices() {
+  const st = G.st, l = G.items[G.pos].line;
+  if (st.ci >= st.targets.length) { st.choices = null; return; }
+  const ch = l.chunks[st.targets[st.ci]];
+  const correct = ansOf(ch);
+  const isV = ch.v;
+  if (!isV && ch.br && ch.br.opts) { st.choices = shuffle(ch.br.opts.slice()); st.correct = correct; st.picked = null; return; }
+  const part = !isV && isPartial(ch);
+  const pool = [...new Set([...(part ? G.bracePool : []), ...(isV ? G.vocalPool : G.lyricPool)])].filter(x => x.toLowerCase() !== correct.toLowerCase());
+  const L = chars(correct).length;
+  const sc = x => Math.abs(chars(x).length - L) - (part && G.bracePool.includes(x) ? 2.5 : 0) + (Math.random() - .5) * 3;
+  const cands = pool.map(x => [x, sc(x)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  st.choices = shuffle([correct, ...cands.slice(0, 3)]);
+  st.correct = correct;
+  st.picked = null;
+}
+
+const SKIP_TAG = '<span class="skiptag">スキップ</span>';
+const SKIP_STYLE = ` style="animation-duration:${SKIP_MS}ms"`;
+function lineHTML(it, opts = {}) {
+  const l = it.line, lab = whoLabel(l.who, G ? G.p.parts : []);
+  const cls = ['ln', it.mine ? 'mine' : 'ctx'];
+  if (opts.cur) cls.push('cur');
+  if (opts.missed) cls.push('missed');
+  if (it.fade) cls.push('fade');
+  if (opts.flash) cls.push('skipf');
+  const pre = opts.pre ? `<span class="pre">${esc(opts.pre)}</span>` : '';
+  const body = pre + (opts.body || l.chunks.map(c => `<span class="ck ${c.v ? 'v' : ''}">${esc(c.v ? '(' + c.t + ')' : c.t)}</span>`).join('')) + (opts.flash ? SKIP_TAG : '');
+  return `<div class="${cls.join(' ')}"${opts.flash ? SKIP_STYLE : ''}><span class="badge">${esc(lab)}</span><span class="txt">${body}</span></div>`;
+}
+function curBody() {
+  const it = G.items[G.pos], l = it.line, st = G.st, lv = G.level;
+  const show = c => `<span class="ck ${c.v ? 'v' : ''}">${esc(c.v ? '(' + c.t + ')' : c.t)}</span>`;
+  if (st.revealed) return l.chunks.map(show).join('');
+  if (lv !== '3' && st.fl) {   // ~ フレーズの一瞬ハイライト中（穴はまだ出さない）
+    const f = st.fl, n = l.chunks.length;
+    return l.chunks.slice(0, f.from).map(show).join('')
+      + `<span class="skipf"${SKIP_STYLE}>${l.chunks.slice(f.from, f.to).map(show).join('')}${SKIP_TAG}</span>`
+      + (f.to < n ? '<span class="ck" style="color:var(--fade)">…</span>' : '');
+  }
+  if (lv !== '3') {
+    const tgt = st.targets[st.ci];
+    let out = '', more = false;
+    l.chunks.forEach((c, i) => {
+      if (i < tgt) out += show(c);
+      else if (i === tgt) {
+        if (c.v) { out += `<span class="ck blank v">(${st.picked ? esc(st.picked) : '？'})</span>`; return; }
+        const bl = `<span class="blank">${st.picked ? esc(st.picked) : '？'}</span>`;
+        out += isPartial(c) ? `<span class="ck">${esc(c.br.pre)}${bl}${esc(c.br.post)}</span>` : bl.replace('class="blank"', 'class="ck blank"');
+      }
+      else more = true;
+    });
+    return out + (more ? '<span class="ck" style="color:var(--fade)">…</span>' : '');
+  }
+  // Lv3
+  return `<span class="ck" style="color:var(--fade)">${'？'.repeat(Math.min(l.chunks.length, 8))}</span>`;
+}
+
+function drawPlay() {
+  const st = G.st, it = G.items[G.pos];
+  const hold = '<div class="q">スキップ</div><div class="holdbox"></div>';
+  let html = '';
+  for (let i = 0; i < G.pos; i++) {
+    const x = G.items[i];
+    if (x.k === 'sec') html += `<div class="sec">${esc(x.name)}</div>`;
+    else if (x.k === 'gap') html += '<div class="gap"></div>';
+    else html += lineHTML(x, { missed: G.misses.has(i) });
+  }
+  let panel = '';
+  if (G.flash) {
+    const f = G.flash;
+    if (f.type === 'line') html += lineHTML(it, { flash: true });
+    else {
+      html += `<div class="sec skipf"${SKIP_STYLE}>${esc(it.name)}${SKIP_TAG}</div>`;
+      for (let i = f.at + 1; i < f.end; i++) html += lineHTML(G.items[i]);
+    }
+    panel = hold;
+  } else {
+    html += lineHTML(it, { cur: true, body: curBody() });
+  }
+  if (!G.flash && st.choices) {
+    const isV = G.items[G.pos].line.chunks[st.targets[st.ci]].v;
+    panel = `<div class="q">${isV ? 'ここは何で歌う？' : '空欄に入る歌詞は？'}</div><div class="choices${st.fl ? ' hold' : ''}">` +
+      st.choices.map((c, i) => {
+        let cls = '';
+        if (st.picked) { if (c === st.correct) cls = 'ok'; else if (c === st.picked) cls = 'ng'; }
+        return `<button data-ch="${i}" class="${cls}" ${''}>${esc(isV ? '(' + c + ')' : c)}</button>`;
+      }).join('') + `</div>`;
+  } else if (G.flash) {
+    // 上で設定済み
+  } else if (st.fl) {
+    panel = hold;
+  } else if (!st.revealed) {
+    panel = `<div class="q">頭の中で歌ってから、めくって確認</div><button class="btn primary block" data-act="reveal">答えを見る</button>`;
+  } else {
+    panel = `<div class="q">歌えた？</div><div class="grade"><button class="g-ng" data-act="ng">✕ 詰まった</button><button class="g-ok" data-act="ok">◯ 歌えた</button></div>`;
+  }
+
+  const pct = G.total ? Math.round(G.done / G.total * 100) : 0;
+  app.innerHTML = `<div class="play">
+    <div class="topbar"><button class="x" data-act="quit" aria-label="やめる">×</button>
+      <div class="bar"><i style="width:${pct}%"></i></div><div class="count">${G.done} / ${G.total}</div></div>
+    <div class="lyrics" id="ly">${html}</div>
+    <div class="panel">${panel}</div></div>`;
+  const ly = $('#ly'); ly.scrollTop = ly.scrollHeight; // 1回だけ設定
+  app.onclick = onPlayClick;
+}
+function finishItem() {
+  if (G.st.missed) G.misses.add(G.pos);
+  G.done++;
+  advanceTo(G.pos + 1);
+}
+function onPlayClick(e) {
+  const b = e.target.closest('button');
+  if (b && b.dataset.act === 'quit') {
+    if (confirm('練習をやめますか？\nホームに戻ります')) {
+      G.quit = true; clearTimeout(G.st && G.st.timer); clearTimeout(G.flash && G.flash.timer); G.flash = null;
+      viewHome();
+    }
+    return;
+  }
+  if (G.flash) { if (G.flash.next && e.target.closest('.panel, .lyrics')) G.flash.next(); return; } // スキップ表示中：回答は受けず、タップで先へ
+  const st = G.st;
+  if (st.next && e.target.closest('.panel, .lyrics')) { st.next(); return; } // 待ち中はタップで先へ
+  if (!b) return;
+  if (b.dataset.ch != null && !st.picked) {
+    const c = st.choices[+b.dataset.ch];
+    st.picked = c;
+    const ok = c === st.correct;
+    if (!ok) st.missed = true;
+    // 再描画せず、その場でクラスと空欄だけ更新
+    const btns = app.querySelectorAll('.choices button');
+    btns.forEach((x, i) => {
+      const v = st.choices[i];
+      if (v === st.correct) x.classList.add('ok');
+      else if (v === c) x.classList.add('ng', 'shake');
+    });
+    const bl = app.querySelector('.ln.cur .blank');
+    if (bl) bl.textContent = bl.classList.contains('v') ? '(' + c + ')' : c;
+    st.next = () => {
+      clearTimeout(st.timer); st.next = null;
+      if (G.quit || G.st !== st) return;
+      const prev = st.targets[st.ci];
+      st.ci++;
+      makeChoices();
+      st.rv = prev + 1;
+      if (cushion(st)) return drawPlay();
+      if (!st.choices) return finishItem();
+      drawPlay();
+    };
+    st.timer = setTimeout(st.next, ok ? 250 : 700);
+    return;
+  }
+  if (b.dataset.act === 'reveal') { st.revealed = true; drawPlay(); return; }
+  if (b.dataset.act === 'ok') return finishItem();
+  if (b.dataset.act === 'ng') { st.missed = true; return finishItem(); }
+}
+
+/* ---------- 画面: 結果 ---------- */
+const secName = i => { while (i >= 0 && G.items[i].k !== 'sec') i--; return i >= 0 ? G.items[i].name : ''; };
+function viewResult() {
+  const ok = G.total - G.misses.size;
+  const missedIdx = [...G.misses].sort((a, b) => a - b);
+  const lvName = LEVELS.find(l => l.id === G.level).name;
+  app.innerHTML = `<div class="page">
+    <h1>${esc(G.p.title)}</h1>
+    <p class="lead">パート ${esc(G.part)} ／ ${lvName}</p>
+    <div class="score">${ok}<small> / ${G.total} 行</small></div>
+    <p style="text-align:center;color:var(--sub);margin:4px 0 20px">${G.misses.size ? `${G.misses.size}行で詰まりました` : 'パーフェクト！🎉'}</p>
+    ${G.misses.size ? `<button class="btn primary block" data-act="retry">✕ だった行だけもう一度</button><div style="height:8px"></div>` : ''}
+    <button class="btn block" data-act="again">最初からもう一度</button><div style="height:8px"></div>
+    <button class="btn block" data-act="setup">レベル・範囲を変える</button><div style="height:8px"></div>
+    <button class="btn block" data-act="home">ホームへ</button>
+    ${G.misses.size ? `<h2>詰まった行</h2><div class="card missed-list">${missedIdx.map(i => lineHTML(G.items[i], { pre: secName(i) })).join('')}</div>` : ''}
+  </div>`;
+  app.onclick = e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'setup') return viewSetup(G.song.id);
+    if (b.dataset.act === 'home') return viewHome();
+    if (b.dataset.act === 'again') {
+      const items = G.items.map(x => x);
+      return startPlay({ song: G.song, p: G.p, part: G.part, level: G.level, items });
+    }
+    if (b.dataset.act === 'retry') {
+      // 詰まった行ごとに「区切り見出し＋直前3行（原曲順・全パート）」を付ける。重なる分は重複させない
+      const items = [];
+      let last = -1;                       // 出力済みの元アイテム位置
+      missedIdx.forEach(i => {
+        let start = i, n = 0;
+        for (let j = i - 1; j >= 0 && n < 3; j--) if (G.items[j].k !== 'sec') { start = j; n++; }
+        let from;
+        const gapped = G.items.slice(last + 1, start).some(x => x.k !== 'sec');
+        if (last >= 0 && !gapped) from = last + 1;
+        else {
+          if (last >= 0) items.push({ k: 'gap' });
+          from = start;
+          if (G.items[from].k !== 'sec') items.push({ k: 'sec', name: secName(from) });
+        }
+        for (let j = from; j <= i; j++) {
+          const x = G.items[j];
+          items.push(j === i ? x : x.k === 'sec' ? { k: 'sec', name: x.name } : { ...x, k: 'ctx', fade: true });
+        }
+        last = i;
+      });
+      return startPlay({ song: G.song, p: G.p, part: G.part, level: G.level, items });
+    }
+  };
+}
+
+/* ---------- 画面: 編集 ---------- */
+const HELP = `タイトル: 曲名
+パート: S A T B      ← 女声3部なら S1 S2 A など自由
+
+# 1番               ← 「#」で区切り（練習範囲として選べる）
+[全] まだ 眠る 町に   ← [ ]に歌うパート。[全]または省略で全員
+[S A] 窓を あけて     ← スペース区切りが穴埋めの単位
+[T B] (Ah) とおく     ← ( )は母音唱。歌詞と混ぜてもOK（大文字小文字は区別しない）
+// メモ              ← 「//」で始まる行は無視される
+
+【出題しない場所を決める】（~ ＝ 出題から除く）
+~# 練習番号9          ← 見出しの ~ ：この区切りは全レベルで出題しない（歌詞は表示される）
+~[全] 誰も 知らない   ← 行頭の ~ ：この行は出題しない（[ ]の前に書く）
+[全] ~誰も ~知らない 海が ← フレーズ頭の ~ ：そのフレーズは穴にしない
+[B] ~(uh) 輝く        ← ~ は母音唱にも使える
+
+【{ } で出題を調整する】（Lv1 / Lv2）
+[全] 誰も {海岸}で    ← { } ：部分だけ穴（{海岸}で は「海岸」だけが穴）
+[全] {一日|未来|季節}が ← { | } ：選択肢を指定（最初が正解。2つでもOK）
+
+出題ルール
+Lv1：~ の付いていない歌詞フレーズを、左から順に全部穴にして選ぶ。
+Lv2：Lv1 に加えて、~ の付いていない母音唱 (uh) なども左から順に穴にして選ぶ。
+1行を1問と数える（1つでも間違えたらその行は✕）。
+出題できるフレーズがない行は出題しない。
+
+レベルごとの効き方
+          Lv1          Lv2          Lv3
+区切り ~  出題しない   出題しない   出題しない
+行の ~    出題しない   出題しない   出題しない
+{ }       選択肢/部分穴 選択肢/部分穴 効かない
+フレーズ~ 穴にしない   穴にしない   ふつうに隠す
+(母音唱)  そのまま表示 穴にする     ふつうに隠す
+~(uh)     そのまま表示 穴にしない   ふつうに隠す`;
+function viewEdit(id) {
+  const song = id ? songs.find(s => s.id === id) : null; // 収録曲は編集不可（コピーして編集）
+  const text = song ? song.text : `タイトル: \nパート: S A T B\n\n# 1番\n[全] `;
+  app.innerHTML = `<div class="page">
+    <button class="btn" data-act="back">← 戻る</button>
+    <h1>${song ? '曲の編集' : '曲を追加'}</h1>
+    <details><summary>書き方</summary><pre class="help">${esc(HELP)}</pre></details>
+    <textarea id="ta" spellcheck="false">${esc(text)}</textarea>
+    <div id="pv"></div>
+    <div class="row">
+      <button class="btn primary" data-act="save">保存</button>
+      ${song ? '<button class="btn" data-act="share">共有リンクをコピー</button><button class="btn danger" data-act="del">削除</button>' : ''}
+    </div>
+    <p class="note" id="msg"></p>
+  </div>`;
+  const ta = $('#ta'), pv = $('#pv');
+  const preview = () => {
+    const p = parseSong(ta.value);
+    const cnt = p.parts.map(x => `${esc(x)}: ${p.sections.reduce((a, s) => a + s.lines.filter(l => l.who.includes(x)).length, 0)}行`).join('　');
+    pv.innerHTML = `<p class="meta">「${esc(p.title)}」 ${p.sections.length}区切り ／ ${cnt}</p>` + p.warnings.slice(0, 5).map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  };
+  ta.oninput = preview; preview();
+  app.onclick = async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'back') return viewHome();
+    if (b.dataset.act === 'save') {
+      if (song) song.text = ta.value; else songs.push({ id: uid(), text: ta.value });
+      saveSongs(); return viewHome();
+    }
+    if (b.dataset.act === 'del') {
+      if (!confirm('この曲を削除しますか？（元に戻せません）')) return;
+      songs = songs.filter(s => s !== song); saveSongs();
+      try { localStorage.removeItem(prefKey(song.id)); } catch (e) {}
+      return viewHome();
+    }
+    if (b.dataset.act === 'share') {
+      const url = location.origin + location.pathname + '#song=' + await encodeSong(ta.value);
+      try { await navigator.clipboard.writeText(url); $('#msg').textContent = 'リンクをコピーしました。LINE などで送ってください。'; }
+      catch (err) { prompt('このリンクをコピーしてください', url); }
+    }
+  };
+}
+
+/* ---------- 画面: 共有リンクからの取り込み ---------- */
+function viewImport(text) {
+  const p = parseSong(text);
+  const exists = songs.find(s => s.text === text) || bundled.find(s => s.text === text);
+  app.innerHTML = `<div class="page">
+    <h1>曲の取り込み</h1>
+    <div class="card"><div class="song-title">${esc(p.title)}</div>
+    <div class="meta">パート: ${esc(p.parts.join(' '))} ／ ${p.sections.length}区切り</div></div>
+    ${exists ? '<p class="lead">この曲はすでに追加されています。</p>' : ''}
+    <div class="row">
+      ${exists ? '' : '<button class="btn primary" data-act="add">この曲を追加</button>'}
+      <button class="btn" data-act="home">${exists ? 'ホームへ' : 'キャンセル'}</button>
+    </div></div>`;
+  app.onclick = e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'add') {
+      // 同じタイトルの曲があれば上書きするか確認
+      const same = songs.find(s => parseSong(s.text).title === p.title);
+      if (same && confirm(`「${p.title}」を新しい内容で上書きしますか？\n（キャンセルで別の曲として追加）`)) same.text = text;
+      else songs.push({ id: uid(), text });
+      saveSongs();
+    }
+    viewHome();
+  };
+}
+
+/* ---------- 起動 ---------- */
+// 開いたままのタブで共有リンクを開いた場合も取り込めるようにする
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#song=')) location.reload(); });
+(async () => {
+  const m = location.hash.match(/^#song=([A-Za-z0-9_-]+)/);
+  await loadBundled();
+  if (m) {
+    history.replaceState(null, '', location.pathname + location.search);
+    try { return viewImport(await decodeSong(m[1])); }
+    catch (e) { alert('共有リンクを読み込めませんでした'); }
+  }
+  if (!bundled.length && !songs.length) { songs = [{ id: uid(), text: SAMPLE }]; saveSongs(); }
+  viewHome();
+})();
+</script>
+</body>
+</html>
