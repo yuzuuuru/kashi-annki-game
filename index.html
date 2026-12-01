@@ -69,6 +69,15 @@ pre.help{white-space:pre-wrap;font-size:12.5px;background:var(--card);border:1px
 .bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
 .count{font-size:13px;color:var(--sub);min-width:58px;text-align:right}
+.streak{font-size:13px;font-weight:700;color:var(--vocal);white-space:nowrap}
+.stats{display:flex;gap:10px;margin:0 0 16px}
+.stat{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center}
+.stat .lb{font-size:12px;color:var(--sub);font-weight:600}
+.stat .val{font-size:28px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat .val small{font-size:14px;color:var(--sub);font-weight:600}
+.stat .new{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:1px 10px}
+.stat .bst{font-size:11px;color:var(--sub);margin-top:4px}
+.bestline{font-size:12px;color:var(--sub);margin:6px 0 0}
 .lyrics{flex:1;overflow-y:auto;padding:14px 16px 24px}
 .sec{font-size:12px;color:var(--sub);margin:16px 0 6px;font-weight:700;letter-spacing:.05em}
 .ln{display:flex;gap:8px;align-items:flex-start;padding:6px 0;line-height:1.7;font-size:17px}
@@ -236,6 +245,8 @@ async function loadBundled() {
   } catch (e) { bundled = []; }
 }
 const prefKey = id => 'kashi.pref.' + id;
+const bestKey = (id, part, level) => 'kashi.best.' + id + '.' + part + '.' + level;   // 自己ベスト（曲×パート×レベル）
+const fmtTime = ms => { const t = Math.floor(ms / 100), m = Math.floor(t / 600); return m + ':' + ((t % 600) / 10).toFixed(1).padStart(4, '0'); };
 
 /* ---------- 共有リンク ---------- */
 const b64u = bytes => { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -319,6 +330,11 @@ function viewSetup(id) {
   let secs = new Set((pref.secs || []).filter(i => i < p.sections.length));
   if (!secs.size) p.sections.forEach((_, i) => secs.add(i));
 
+  const bestLine = () => {
+    const b = part ? store.get(bestKey(id, part, level), null) : null;
+    if (!b || !(b.streak || b.time)) return '';
+    return `<p class="bestline">自己ベスト：連続 ${b.streak || 0}問${b.time ? '／' + fmtTime(b.time) : ''}</p>`;
+  };
   const countQ = () => part ? buildItems(p, part, level, [...secs]).filter(x => x.k === 'q').length : 0;
   const draw = () => {
     const n = countQ();
@@ -329,6 +345,7 @@ function viewSetup(id) {
       <div class="seg">${p.parts.map(x => `<button data-part="${esc(x)}" class="${x === part ? 'on' : ''}">${esc(x)}</button>`).join('')}</div>
       <h2>レベル</h2>
       ${LEVELS.map(l => `<button class="lv ${l.id === level ? 'on' : ''}" data-level="${l.id}"><b>${l.name}</b><span>${l.desc}</span></button>`).join('')}
+      ${bestLine()}
       <h2>範囲 <button class="chip" data-act="all" style="margin-left:6px;padding:3px 10px;font-size:12px">${secs.size === p.sections.length ? '全解除' : '全選択'}</button></h2>
       <div class="chips">${p.sections.map((s, i) => `<button class="chip ${secs.has(i) ? 'on' : ''}" data-sec="${i}">${esc(s.name || '（無題）')}${s.skip ? ' <small style="opacity:.7">（スキップ）</small>' : ''}</button>`).join('')}</div>
       <div style="height:20px"></div>
@@ -345,7 +362,7 @@ function viewSetup(id) {
     else if (t.dataset.act === 'home') return viewHome();
     else if (t.dataset.act === 'start') {
       store.set(prefKey(id), { part, level, secs: [...secs] });
-      return startPlay({ song, p, part, level, items: buildItems(p, part, level, [...secs].sort((a, b) => a - b)) });
+      return startPlay({ song, p, part, level, items: buildItems(p, part, level, [...secs].sort((a, b) => a - b)), kind: secs.size === p.sections.length ? 'full' : 'range' });
     }
     draw();
   };
@@ -383,7 +400,7 @@ function startPlay(cfg) {
     if (isPartial(c) && !bracePool.includes(c.br.ans)) bracePool.push(c.br.ans);
   })));
   ['Ah', 'Uh', 'Oh', 'hmm'].forEach(v => { if (!seenV.has(v.toLowerCase())) { seenV.add(v.toLowerCase()); vocalPool.push(v); } });
-  G = { ...cfg, lyricPool, vocalPool, bracePool, pos: 0, total: cfg.items.filter(x => x.k === 'q').length, done: 0, misses: new Set(), st: null };
+  G = { ...cfg, lyricPool, vocalPool, bracePool, pos: 0, total: cfg.items.filter(x => x.k === 'q').length, done: 0, misses: new Set(), st: null, streak: 0, maxStreak: 0, t0: performance.now(), tEnd: null };
   advanceTo(0);
 }
 function advanceTo(pos) {
@@ -565,15 +582,17 @@ function drawPlay() {
   const pct = G.total ? Math.round(G.done / G.total * 100) : 0;
   app.innerHTML = `<div class="play">
     <div class="topbar"><button class="x" data-act="quit" aria-label="やめる">×</button>
-      <div class="bar"><i style="width:${pct}%"></i></div><div class="count">${G.done} / ${G.total}</div></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>${G.streak >= 2 ? `<span class="streak">🔥${G.streak}</span>` : ''}<div class="count">${G.done} / ${G.total}</div></div>
     <div class="lyrics" id="ly">${html}</div>
     <div class="panel">${panel}</div></div>`;
   const ly = $('#ly'); ly.scrollTop = ly.scrollHeight; // 1回だけ設定
   app.onclick = onPlayClick;
 }
 function finishItem() {
-  if (G.st.missed) G.misses.add(G.pos);
+  if (G.st.missed) { G.misses.add(G.pos); G.streak = 0; }
+  else { G.streak++; if (G.streak > G.maxStreak) G.maxStreak = G.streak; }
   G.done++;
+  if (G.done >= G.total && G.tEnd == null) G.tEnd = performance.now();
   advanceTo(G.pos + 1);
 }
 function onPlayClick(e) {
@@ -628,11 +647,28 @@ function viewResult() {
   const ok = G.total - G.misses.size;
   const missedIdx = [...G.misses].sort((a, b) => a - b);
   const lvName = LEVELS.find(l => l.id === G.level).name;
+  const time = (G.tEnd != null ? G.tEnd : performance.now()) - G.t0;
+  const perfect = G.misses.size === 0;
+  const kind = G.kind || 'full';
+  const kindLabel = kind === 'retry' ? '（やり直し）' : kind === 'range' ? '（範囲指定）' : '';
+  const bk = bestKey(G.song.id, G.part, G.level);
+  const best = kind === 'full' ? store.get(bk, null) || {} : {};
+  const newStreak = kind === 'full' && G.maxStreak > 0 && G.maxStreak > (best.streak || 0);
+  const newTime = kind === 'full' && perfect && (!best.time || time < best.time);
+  if (kind === 'full' && (newStreak || newTime)) {
+    store.set(bk, { streak: newStreak ? G.maxStreak : best.streak || 0, time: newTime ? time : best.time || 0 });
+  }
+  const badge = f => f ? '<div class="new">自己ベスト更新！</div>' : '';
+  const bestTxt = (f, txt) => kind === 'full' && !f && txt ? `<div class="bst">自己ベスト ${txt}</div>` : '';
   app.innerHTML = `<div class="page">
     <h1>${esc(G.p.title)}</h1>
     <p class="lead">パート ${esc(G.part)} ／ ${lvName}</p>
     <div class="score">${ok}<small> / ${G.total} 行</small></div>
     <p style="text-align:center;color:var(--sub);margin:4px 0 20px">${G.misses.size ? `${G.misses.size}行で詰まりました` : 'パーフェクト！🎉'}</p>
+    <div class="stats">
+      <div class="stat"><div class="lb">最大連続正解${kindLabel}</div><div class="val">${G.maxStreak}<small> 問</small></div>${badge(newStreak)}${bestTxt(newStreak, best.streak ? best.streak + '問' : '')}</div>
+      <div class="stat"><div class="lb">クリアタイム${kindLabel}</div><div class="val">${fmtTime(time)}</div>${badge(newTime)}${kind === 'full' && !perfect ? '<div class="bst">ミスなしの時のみ記録</div>' : bestTxt(newTime, best.time ? fmtTime(best.time) : '')}</div>
+    </div>
     ${G.misses.size ? `<button class="btn primary block" data-act="retry">✕ だった行だけもう一度</button><div style="height:8px"></div>` : ''}
     <button class="btn block" data-act="again">最初からもう一度</button><div style="height:8px"></div>
     <button class="btn block" data-act="setup">レベル・範囲を変える</button><div style="height:8px"></div>
@@ -645,7 +681,7 @@ function viewResult() {
     if (b.dataset.act === 'home') return viewHome();
     if (b.dataset.act === 'again') {
       const items = G.items.map(x => x);
-      return startPlay({ song: G.song, p: G.p, part: G.part, level: G.level, items });
+      return startPlay({ song: G.song, p: G.p, part: G.part, level: G.level, items, kind: G.kind });
     }
     if (b.dataset.act === 'retry') {
       // 詰まった行ごとに「区切り見出し＋直前3行（原曲順・全パート）」を付ける。重なる分は重複させない
@@ -668,7 +704,7 @@ function viewResult() {
         }
         last = i;
       });
-      return startPlay({ song: G.song, p: G.p, part: G.part, level: G.level, items });
+      return startPlay({ song: G.song, p: G.p, part: G.part, level: G.level, items, kind: 'retry' });
     }
   };
 }
