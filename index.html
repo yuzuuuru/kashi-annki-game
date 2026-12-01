@@ -450,6 +450,17 @@ function cushion(st) {
   st.timer = setTimeout(st.next, SKIP_MS);
   return true;
 }
+// 語尾による簡易分類（辞書なし）。選択肢の自動生成で、品詞が違うだけで正解が分かってしまうのを避ける。
+//  p:助詞 … の が を で に は と も へ や から まで より で終わる（長いものを先に判定）
+//  v … 用言風：う段（う く ぐ す つ ぬ ぶ む る）・た だ て・い で終わる（ない・悲しい 等）
+//  n … それ以外（名詞風：微笑み 希望 夕日 道 …）。誤判定はあり得る → 気になる所は {正解|誤答|誤答} で上書き
+function phraseType(t) {
+  t = String(t).replace(/[\s　]/g, '');
+  const pm = t.match(/(から|まで|より|[のがをにはともへやで])$/);
+  if (pm && t.length > pm[1].length) return 'p:' + pm[1];
+  if (/[うくぐすつぬぶむるただてい]$/.test(t)) return 'v';
+  return 'n';
+}
 function makeChoices() {
   const st = G.st, l = G.items[G.pos].line;
   if (st.ci >= st.targets.length) { st.choices = null; return; }
@@ -461,7 +472,10 @@ function makeChoices() {
   const pool = [...new Set([...(part ? G.bracePool : []), ...(isV ? G.vocalPool : G.lyricPool)])].filter(x => x.toLowerCase() !== correct.toLowerCase());
   const L = chars(correct).length;
   const sc = x => Math.abs(chars(x).length - L) - (part && G.bracePool.includes(x) ? 2.5 : 0) + (Math.random() - .5) * 3;
-  const cands = pool.map(x => [x, sc(x)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  // 歌詞の穴は、正解と同じ語尾タイプ（phraseType）の候補を優先。足りなければ近いタイプ→その他で補う
+  const T = isV ? '' : phraseType(correct);
+  const rank = x => { if (isV) return 0; const t = phraseType(x); return t === T ? 0 : (T[0] === 'p' && t[0] === 'p') ? 1 : 2; };
+  const cands = pool.map(x => [x, rank(x), sc(x)]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
   st.choices = shuffle([correct, ...cands.slice(0, 3)]);
   st.correct = correct;
   st.picked = null;
